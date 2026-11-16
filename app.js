@@ -378,23 +378,23 @@ function matrixCard(m) {
     }).join('');
   });
   // 옵션표: 브랜드(자이스 · 케미)별 가로 띠 — 위는 옵션 이름, 아래는 추가 금액. 같은 옵션 구성을 쓰는 제품끼리 한 줄로 묶음
-  const names = optNames(m); let noteRow = '';
+  const names = optNames(m);
   if (names.length) {
-    const groups = new Map();
+    // 옵션표는 제품 열 바로 아래에 브랜드별로 칸을 합쳐 놓음 (자이스 열 아래는 자이스 옵션, 케미 열 아래는 케미 옵션)
+    const runs = [];
     cols.forEach(c => {
       const list = names.map(nm => { const o = colOpts(m, c).find(x => x.n === nm); return o && (o.free || o.p) ? o : null; }).filter(Boolean);
-      if (!list.length) return;
-      const ref = progRef(c), key = ref ? ref.brand : list.map(o => o.n + ':' + o.p).join('|');
-      if (!groups.has(key)) groups.set(key, {label: ref ? PROG_REF.label[ref.brand] : '', cols: [], opts: new Map()});
-      const gp = groups.get(key); gp.cols.push(c);
-      list.forEach(o => { if (!gp.opts.has(o.n)) gp.opts.set(o.n, o); });
+      const ref = progRef(c), key = list.length ? (ref ? ref.brand : list.map(o => o.n + ':' + o.p).join('|')) : '';
+      const last = runs[runs.length - 1];
+      if (last && last.key === key) { last.cols.push(c); list.forEach(o => { if (!last.opts.has(o.n)) last.opts.set(o.n, o); }); }
+      else runs.push({key, label: ref && list.length ? PROG_REF.label[ref.brand] : '', brand: ref ? ref.brand : '', cols: [c], opts: new Map(list.map(o => [o.n, o]))});
     });
     const gname = cs => { const w = cs.map(c => plain(c.name).split(' ')); let k = 0; while (w.every(a => a[k] && a[k] === w[0][k]) && k < w[0].length - 1) k++; return k ? w[0].slice(0, k).join(' ') + ' ' + w.map(a => a.slice(k).join(' ')).join('·') : w.map(a => a.join(' ')).join(' · '); };
-    g += `<div class="pg-sec">옵션 · 추가 금액</div><div class="pg-ob">${[...groups.values()].map(gp => `<div class="og"><div class="og__n"><b>${esc(gp.label || gname(gp.cols))}</b>${gp.label ? `<small>${esc(gp.cols.map(c => plain(c.name)).join(' · '))}</small>` : ''}</div><div class="og__c">${[...gp.opts.values()].map(o => `<div class="og__i"><span>${esc(o.n)}${o.tag ? `<em>${esc(o.tag)}</em>` : ''}</span><b class="num ${o.free ? 'pg-free' : ''}">${o.free ? '무상' : '+' + man(o.p)}</b></div>`).join('')}</div></div>`).join('')}</div>`;
-    const notes = [...new Set(cols.map(c => (progRef(c) || {}).brand).filter(Boolean))].map(b => PROG_REF.note[b]).filter(Boolean);
-    if (notes.length) noteRow = `<div class="pg-note">${notes.map(esc).join('<br>')}</div>`;
+    g += `<div class="pg-l pg-ol">옵션<br>추가 금액</div>${runs.map(r => r.opts.size
+      ? `<div class="og2 ${r.brand ? 'og2--' + r.brand : ''}" style="grid-column:span ${r.cols.length}"><span class="og2__n">${esc(r.label || gname(r.cols))}</span><div class="og2__c">${[...r.opts.values()].map(o => `<div class="og__i"><span>${esc(o.n)}${o.tag ? `<em>${esc(o.tag)}</em>` : ''}</span><b class="num ${o.free ? 'pg-free' : ''}">${o.free ? '무상' : '+' + man(o.p)}</b></div>`).join('')}</div></div>`
+      : `<div class="og2 og2--na" style="grid-column:span ${r.cols.length}">—</div>`).join('')}`;
   }
-  g += `<div class="pg-x">${noteRow}`;
+  g += `<div class="pg-x">`;
   // 렌즈 특징: 제품별 설명 · 누진대 · 추천 대상 (관리자 입력이 있으면 그 값, 없으면 자이스·케미 자료)
   const refs = cols.map(progRef);
   const lines = (c, r) => { const own = String(c.detail || '').split(/\n+/).map(s => s.trim()).filter(Boolean); return own.length ? own : (r ? r.feats : []); };
