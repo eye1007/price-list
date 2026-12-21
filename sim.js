@@ -161,86 +161,39 @@
 
   /* ═════════ 3. 굴절 원리 (눈 단면 · 빛의 경로) ═════════ */
   Sim.mountRefraction = function (el) {
-    const p = 'rf' + (++uid) + '_';
-    const CX = 500, CY = 200, RX = 185, RY = 138, XL = 352, XR = CX + RX - 3, XS = 205, D = XL - XS, DR = XR - XL;
-    const MODES = {
-      normal: {label: '정시', f: [DR, DR], tone: '#0b8f63', st: '정시 · 초점이 망막에', msg: '빛이 망막 위 한 점에 정확히 모여 선명하게 보입니다.'},
-      myopia: {label: '근시', f: [DR - 92, DR - 92], tone: '#d92d20', kind: 'minus', st: '근시 · 초점이 망막 앞', msg: '눈에 비해 굴절력이 강해 초점이 망막 <b>앞</b>에 맺힙니다. 먼 곳이 흐려 보여요. 오목렌즈가 빛을 살짝 퍼뜨려 초점을 망막으로 보냅니다.'},
-      hyper:  {label: '원시', f: [DR + 120, DR + 120], tone: '#d97706', kind: 'plus', st: '원시 · 초점이 망막 뒤', msg: '굴절력이 약해 초점이 망막 <b>뒤</b>에 맺힙니다. 가까운 곳이 특히 힘들어요. 볼록렌즈가 빛을 모아 초점을 앞으로 당깁니다.'},
-      myast:  {label: '근시성 난시', f: [DR, DR - 105], tone: '#d92d20', kind: 'minus', ast: 1, st: '근시성 난시 · 한 방향이 망막 앞', msg: '한 방향은 망막에 맞고 다른 방향은 초점이 망막 <b>앞</b>에 맺혀 초점이 두 곳(파랑·주황)으로 갈라집니다. 먼 곳이 번지고 겹쳐 보여요. 오목렌즈에 난시 축 도수를 더해 한 점에 모읍니다.'},
-      hyast:  {label: '원시성 난시', f: [DR, DR + 115], tone: '#d97706', kind: 'plus', ast: 1, st: '원시성 난시 · 한 방향이 망막 뒤', msg: '한 방향은 망막에 맞고 다른 방향은 초점이 망막 <b>뒤</b>에 맺혀 초점이 두 곳으로 갈라집니다. 가까운 곳이 번지고 눈이 쉽게 피로해요. 볼록렌즈에 난시 축 도수를 더해 한 점에 모읍니다.'},
-      astig:  {label: '혼합 난시', f: [DR - 70, DR + 60], tone: '#7c3aed', kind: 'plus', ast: 1, st: '혼합 난시 · 초점이 앞뒤로 갈라짐', msg: '방향에 따라 한쪽은 망막 <b>앞</b>, 다른 쪽은 망막 <b>뒤</b>에 초점이 맺혀 사물이 번지고 겹쳐 보여요. 방향별 도수가 다른 난시 렌즈로 한 점에 모읍니다.'}
-    };    let mode = 'normal', fA = DR, fB = DR, corr = 0, anim = null;
-    el.innerHTML = `<div class="rf rf--pro"><svg viewBox="0 0 800 400" class="rf-svg" aria-hidden="true"><defs>${eyeDefs(p)}</defs><g class="rf-stage"></g></svg></div>
-      <div class="rf-ctl"><div class="seg" data-k="modes">${Object.entries(MODES).map(([k, m]) => `<button data-m="${k}" class="${k === mode ? 'is-on' : ''}">${m.label}</button>`).join('')}</div>
-      <button class="btn btn--accent" data-k="corr"><svg class="i" viewBox="0 0 24 24"><circle cx="7" cy="12" r="4"/><circle cx="17" cy="12" r="4"/><path d="M11 12h2"/></svg><span>안경 렌즈로 교정</span></button></div>
-      <p class="sim-cap" data-k="msg"></p>`;
-    const stage = el.querySelector('.rf-stage'), msg = el.querySelector('[data-k=msg]'), cbtn = el.querySelector('[data-k=corr]');
-    // 근축 광선 추적: 높이 h로 들어온 평행광이 (교정렌즈 →) 수정체를 지나 망막(XR)에 닿는 높이
-    function trace(h, f, t) {
-      const c = t * (1 / f - 1 / DR), h2 = h / (1 - c * D), s2 = h2 * c - h2 / f;
-      return {h2, yr: h2 + s2 * DR};
-    }
-    function glasses(kind, a) {
-      const x = XS, hh = 92, y0 = CY - (1 - a) * 40;
-      const d = kind === 'minus'
-        ? `M${x - 16},${y0 - hh} C${x - 6},${y0 - hh / 2} ${x - 6},${y0 + hh / 2} ${x - 16},${y0 + hh} L${x + 14},${y0 + hh} C${x + 2},${y0 + hh / 2} ${x + 2},${y0 - hh / 2} ${x + 14},${y0 - hh} Z`
-        : `M${x - 4},${y0 - hh} C${x - 24},${y0 - hh / 2} ${x - 24},${y0 + hh / 2} ${x - 4},${y0 + hh} C${x + 12},${y0 + hh / 2} ${x + 12},${y0 - hh / 2} ${x - 4},${y0 - hh} Z`;
-      return `<g opacity="${a.toFixed(2)}"><path d="${d}" fill="url(#${p}gl)" stroke="#5b8fd1" stroke-width="2"/>
-        <text x="${x}" y="${y0 + hh + 22}" font-size="12.5" font-weight="800" fill="#2f5f9e" text-anchor="middle">${MODES[mode].ast ? '난시 교정 렌즈' : kind === 'minus' ? '오목렌즈' : '볼록렌즈'}</text></g>`;
-    }
-    function draw() {
-      const m = MODES[mode], two = Math.abs(fA - fB) > 1, cols = two ? ['#2f7bff', '#f08a24'] : ['#2f7bff'];
-      const hs = [-58, -29, 0, 29, 58];
-      let beams = '', lines = '', worst = 0, focus = '';
-      [fA, fB].slice(0, cols.length).forEach((f, bi) => {
-        const pts = hs.map(h => { const hh = two ? h * .92 + (bi ? 5 : -5) : h; const r = trace(hh, f, corr); worst = Math.max(worst, Math.abs(r.yr)); return [[70, hh], [XS, hh], [XL, r.h2], [XR, r.yr]]; });
-        const top = pts[0], bot = pts[pts.length - 1], Y = y => (CY - y).toFixed(1);
-        beams += `<path d="M${top.map(([x, y]) => x + ',' + Y(y)).join('L')}L${bot.slice().reverse().map(([x, y]) => x + ',' + Y(y)).join('L')}Z" fill="${cols[bi]}" opacity=".09"/>`;
-        pts.forEach(q => {
-          const d = q.map(([x, y]) => x + ',' + Y(y)).join(' ');
-          lines += `<polyline points="${d}" fill="none" stroke="${cols[bi]}" stroke-width="2" stroke-opacity=".8" stroke-linejoin="round"/>
-            <polyline points="${d}" fill="none" stroke="#fff" stroke-width="2" class="ray-flow" stroke-linejoin="round"/>`;
-        });
-        if (corr < .5 && Math.abs(f - DR) > 6) {      // 실제 초점 위치 (망막 앞이면 교차점, 뒤면 연장선)
-          const fx = XL + f;
-          if (fx > XR) lines += pts.map(q => { const [, , [x2, y2], [x3, y3]] = q, s = (y3 - y2) / (x3 - x2); return `<line x1="${x3}" y1="${Y(y3)}" x2="${fx}" y2="${Y(y3 + s * (fx - x3))}" stroke="${cols[bi]}" stroke-width="1.4" stroke-dasharray="4 4" opacity=".55"/>`; }).join('');
-          focus += `<circle cx="${fx}" cy="${CY}" r="13" fill="url(#${p}glow)" class="pulse"/><circle cx="${fx}" cy="${CY}" r="3.5" fill="${cols[bi]}"/>`;
-        }
+    // Keep the refraction UI and its animation inside its own document.
+    const lab = el.closest('.lab');
+    const frame = document.createElement('iframe');
+    frame.title = '굴절 · 교정 시뮬레이션';
+    frame.allowFullscreen = true;
+    frame.style.cssText = 'display:block;width:100%;border:0;border-radius:14px;background:#07121e';
+    frame.style.height = lab ? '100%' : 'clamp(580px, 78vh, 820px)';
+    if (lab) {
+      lab.classList.add('rf-mounted');
+      const style = document.createElement('style');
+      style.textContent = '.sheet--lab:has(.rf-mounted){width:min(100%,104rem);height:min(100%,60rem)}' +
+        '.lab.rf-mounted{grid-template-rows:minmax(0,1fr)}' +
+        '.rf-mounted #lab-view{height:100%}.rf-mounted .lab__nav{overflow:auto}' +
+        '@media(max-width:900px){.lab.rf-mounted{grid-template-rows:auto minmax(0,1fr)}.rf-mounted .lab__nav button{flex:none}}';
+      el.replaceChildren(style);
+    } else el.replaceChildren();
+    frame.addEventListener('load', () => {
+      const doc = frame.contentDocument;
+      if (!doc) return;
+      if (lab) doc.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && !doc.querySelector('dialog[open]') && !doc.fullscreenElement) closeSheet();
       });
-      const blurH = clamp(worst, 0, 58), ok = worst < 3;
-      const spot = ok ? `<circle cx="${XR}" cy="${CY}" r="16" fill="url(#${p}glow)" class="pulse"/><circle cx="${XR}" cy="${CY}" r="4" fill="#fff" stroke="#0b8f63" stroke-width="2"/>`
-        : `<ellipse cx="${XR}" cy="${CY}" rx="7" ry="${Math.max(8, blurH)}" fill="url(#${p}bad)"/>`;
-      // 망막에 맺힌 모습 (오른쪽 위 작은 창)
-      const bx = clamp(worst * .16, 0, 8), by = two && corr < .5 ? bx * .35 : bx;
-      const inset = `<g transform="translate(724 78)"><circle r="54" fill="#fff" stroke="#e2e8f0" stroke-width="2"/>
-        <defs><filter id="${p}ib" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="${bx.toFixed(2)} ${by.toFixed(2)}"/></filter><clipPath id="${p}ic"><circle r="50"/></clipPath></defs>
-        <g clip-path="url(#${p}ic)" filter="url(#${p}ib)"><text y="16" font-size="54" font-weight="900" text-anchor="middle" fill="#15171c">E</text><text y="38" font-size="11" font-weight="800" text-anchor="middle" fill="#334155" letter-spacing="2">F P T O</text></g>
-        <text y="74" font-size="11.5" font-weight="800" text-anchor="middle" fill="${ok ? '#0b8f63' : '#d92d20'}">${ok ? '선명하게 보임' : '흐리게 보임'}</text></g>`;
-      const status = corr > .5 ? (mode === 'normal' ? '정시 · 교정 불필요' : `${m.label} · 교정 후 초점이 망막에`) : m.st;
-      stage.innerHTML = `<rect x="0" y="0" width="800" height="400" rx="14" fill="url(#${p}bg)"/>
-        <g transform="translate(26 ${CY})"><rect x="0" y="-36" width="34" height="72" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="2"/><text x="17" y="14" font-size="38" font-weight="900" text-anchor="middle" fill="#15171c">E</text></g>
-        ${eyeBody(p, CX, CY, RX, RY, XL - 22)}${beams}${lines}${focus}${spot}${corr > .02 && mode !== 'normal' ? glasses(m.kind, corr) : ''}
-        ${label(XL - 40, CY + 56, XL - 84, CY + 150, '각막', 'end')}${label(XL + 14, CY - 46, XL + 40, CY - 158, '수정체')}${label(XR - 10, CY - 92, XR - 20, CY - 162, '망막')}${label(XR + 40, CY + 64, XR + 14, CY + 140, '시신경')}
-        <g transform="translate(26 26)"><rect width="${16 + status.length * 13}" height="30" rx="15" fill="${corr > .5 || mode === 'normal' ? '#0b8f63' : m.tone}"/><text x="${8 + status.length * 6.5}" y="20" font-size="13" font-weight="800" fill="#fff" text-anchor="middle">${status}</text></g>${inset}`;
-      msg.innerHTML = corr > .5 && mode !== 'normal' ? `<b>${m.label} · 교정 후</b> — 렌즈가 빛의 방향을 바꿔 초점이 망막 한 점에 모입니다.` : `<b>${m.label}</b> — ${m.msg}`;
-    }
-    function setMode(k) {
-      const from = [fA, fB, corr], to = MODES[k].f; mode = k;
-      if (anim) anim.cancel();
-      anim = tween(650, t => { fA = lerp(from[0], to[0], t); fB = lerp(from[1], to[1], t); corr = lerp(from[2], 0, t); draw(); });
-      el.querySelectorAll('[data-k=modes] button').forEach(x => x.classList.toggle('is-on', x.dataset.m === k));
-      cbtn.classList.remove('is-on'); cbtn.querySelector('span').textContent = '안경 렌즈로 교정';
-    }
-    function setCorr(on) {
-      const from = corr; if (anim) anim.cancel();
-      anim = tween(800, t => { corr = lerp(from, on ? 1 : 0, t); draw(); });
-      cbtn.classList.toggle('is-on', on); cbtn.querySelector('span').textContent = on ? '교정 해제' : '안경 렌즈로 교정';
-    }
-    el.querySelector('[data-k=modes]').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.m); });
-    cbtn.addEventListener('click', () => setCorr(!cbtn.classList.contains('is-on')));
-    draw();
-    return { update() {}, destroy() { if (anim) anim.cancel(); } };
+      if (typeof bumpIdle !== 'function') return;
+      for (const type of ['pointerdown', 'keydown', 'scroll']) {
+        doc.addEventListener(type, bumpIdle, {passive: true, capture: true});
+      }
+    });
+    frame.src = 'refraction.html';
+    el.appendChild(frame);
+    return { update() {}, destroy() {
+      if (lab) lab.classList.remove('rf-mounted');
+      if (frame.parentNode === el) el.replaceChildren();
+    } };
   };
 
   /* ═════════ 4. 설계별 왜곡 (개념도) ═════════
