@@ -160,11 +160,12 @@
   const label = (x, y, tx, ty, t, anchor = 'start') => `<line x1="${x}" y1="${y}" x2="${tx}" y2="${ty + (ty > y ? -12 : 4)}" stroke="#94a3b8" stroke-width="1"/><text x="${tx}" y="${ty}" font-size="12" font-weight="700" fill="#64748b" text-anchor="${anchor}">${t}</text>`;
 
   /* ═════════ 3. 굴절 원리 (눈 단면 · 빛의 경로) ═════════ */
-  Sim.mountRefraction = function (el) {
-    // Keep the refraction UI and its animation inside its own document.
+  Sim.mountRefraction = el => mountOpticsFrame(el, 'refraction.html', '굴절 · 교정');
+  Sim.mountPresbyopia = el => mountOpticsFrame(el, 'presbyopia.html', '노안 · 돋보기');
+  function mountOpticsFrame(el, src, title) {
     const lab = el.closest('.lab');
     const frame = document.createElement('iframe');
-    frame.title = '굴절 · 교정 시뮬레이션';
+    frame.title = title + ' 시뮬레이션';
     frame.allowFullscreen = true;
     frame.style.cssText = 'display:block;width:100%;border:0;border-radius:14px;background:#07121e';
     frame.style.height = lab ? '100%' : 'clamp(580px, 78vh, 820px)';
@@ -188,7 +189,7 @@
         doc.addEventListener(type, bumpIdle, {passive: true, capture: true});
       }
     });
-    frame.src = 'refraction.html';
+    frame.src = src;
     el.appendChild(frame);
     return { update() {}, destroy() {
       if (lab) lab.classList.remove('rf-mounted');

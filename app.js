@@ -667,8 +667,9 @@ function openCompare() {
 }
 
 /* ───── 시뮬레이션 랩 ───── */
-const LAB_MODES = [                                                                  // 순서: 1 굴절·교정 · 2 다초점 · 3 오피스 · 그 밖의 시뮬레이션
+const LAB_MODES = [
   {id: 'rf', n: '굴절 · 교정', d: '정시 · 근시 · 원시 · 난시 / 교정 · 미교정', ctl: false},
+  {id: 'presbyopia', n: '노안 · 돋보기', d: '보는 거리 · 조절력 · 돋보기 효과', ctl: false},
   {id: 'p3', n: '다초점 렌즈', d: '야외 · 핸드폰 · 렌즈 너머 1인칭', ctl: false, is3d: true},
   {id: 'of', n: '오피스 렌즈', d: '모니터 · 서류 · 시계 · 1인칭', ctl: false, is3d: true},
   {id: 'vz', n: '선명도 비교', d: '안경 없이 · 현재 안경 → 새 안경', ctl: true},
@@ -710,6 +711,7 @@ function renderLab() {
   if (LAB.mode === 'vz') labVision();
   else if (LAB.mode === 'dz') labDesign();
   else if (LAB.mode === 'rf') LAB.h = Sim.mountRefraction(v);
+  else if (LAB.mode === 'presbyopia') LAB.h = Sim.mountPresbyopia(v);
   else if (LAB.mode === 'my') LAB.h = Sim.mountMyopia(v);
   else if (LAB.mode === 'lb') LAB.h = Sim.mountLetterBoard(v, {s: LAB.s, c: LAB.c});
   else if (LAB.mode === 'gl') LAB.h = Sim.mountGlare(v);
